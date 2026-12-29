@@ -1,4 +1,4 @@
-<p align="center"><img width="806" height="674" alt="NTP-horas" src="https://github.com/user-attachments/assets/20936f78-cb11-49af-aa74-f55841390892" /></p>
+<p align="center"><img width="606" height="474" alt="NTP-horas" src="https://github.com/user-attachments/assets/20936f78-cb11-49af-aa74-f55841390892" /></p>
 
 # NTP-Horas: o relógio do Windows sempre certo
 
