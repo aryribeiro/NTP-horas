@@ -15,8 +15,8 @@ using System.Threading;
 [assembly: AssemblyProduct("NTP-Horas")]
 [assembly: AssemblyDescription("Mantém a hora do Windows certa")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace NtpHoras
 {
@@ -194,7 +194,7 @@ namespace NtpHoras
             {
                 if (string.Equals(Assembly.GetExecutingAssembly().Location, Instalado, StringComparison.OrdinalIgnoreCase))
                     Console.WriteLine("Você pode apagar a pasta " + Destino + ".");
-                else { File.Delete(Instalado); Directory.Delete(Destino, false); }
+                else File.Delete(Instalado);
             }
             Console.WriteLine("Desinstalado. O histórico ficou em " + Registro.Pasta + ".");
             return 0;
@@ -213,6 +213,8 @@ namespace NtpHoras
         /// <summary>Só administradores e o serviço escrevem; os outros leem.</summary>
         static void PrepararRegistro()
         {
+            // A pasta-mãe é só de administradores. Se já existe, não refaz: seguir um atalho aqui daria permissão no lugar errado.
+            if (Directory.Exists(Registro.Pasta)) return;
             var regras = new DirectorySecurity();
             regras.SetAccessRuleProtection(true, false);
             Action<WellKnownSidType, FileSystemRights> dar = (quem, o) => regras.AddAccessRule(new FileSystemAccessRule(
@@ -222,8 +224,7 @@ namespace NtpHoras
             dar(WellKnownSidType.LocalSystemSid, FileSystemRights.FullControl);
             dar(WellKnownSidType.LocalServiceSid, FileSystemRights.Modify);
             dar(WellKnownSidType.BuiltinUsersSid, FileSystemRights.ReadAndExecute);
-            Directory.CreateDirectory(Registro.Pasta);
-            Directory.SetAccessControl(Registro.Pasta, regras);
+            Directory.CreateDirectory(Registro.Pasta, regras); // nasce já com as permissões
         }
 
         static string Rodar(string programa, string argumentos, bool exigir)
@@ -256,7 +257,7 @@ namespace NtpHoras
 
         static int MedirReserva()
         {
-            var medidas = Rede.PerguntarHttps(a => Console.WriteLine("  " + a));
+            var medidas = Rede.PerguntarHttps(TimeSpan.Zero, a => Console.WriteLine("  " + a));
             foreach (Medida m in medidas) Console.WriteLine("  {0,-28} {1}", m.Servidor, Acertador.Segundos(m.Diferenca));
             return Mostrar(Regras.Acordo(medidas, Regras.ConcordanciaHttps), Regras.ToleranciaHttps);
         }
@@ -300,10 +301,9 @@ namespace NtpHoras
                     if (estava) Parar(w);
                     foreach (int porta in new[] { 0, 123, 0, 123 })
                     {
-                        int n = Rede.PerguntarUmPorVez(porta, a => Registro.Gravar("Teste de porta: " + a)).Count;
+                        int n = Rede.PerguntarUmPorVez(porta, a => Console.WriteLine("  " + a)).Count;
                         string linha = "Saindo pela porta " + (porta == 0 ? "livre" : "123") + ": " + n + " de 5 responderam.";
                         Console.WriteLine(linha);
-                        Registro.Gravar("Teste de porta: " + linha);
                     }
                 }
                 finally

@@ -77,9 +77,10 @@ conte em [Issues](https://github.com/aryribeiro/NTP-horas/issues): isso ajuda a 
 - Confere a hora ao ligar, ao acordar, quando a internet volta e a cada 30 minutos. Se falhar, tenta de novo.
 - Consulta servidores públicos e gratuitos do NTP.br, da Cloudflare, do Google e da Microsoft.
 - Só mexe no relógio se a maioria das respostas concordar. Um servidor errado, sozinho, não muda a sua hora.
-- Se a diferença passar de 1 hora, confirma com uma segunda consulta antes de corrigir.
+- Correção que passe de 2 segundos, mesmo somada aos poucos, só vale se sites seguros (HTTPS) confirmarem a hora.
+  Isso protege contra respostas falsas, porque a consulta comum de hora não tem assinatura.
 - Funciona com uma conta limitada do Windows, não recebe conexões de fora e não altera o serviço de hora original.
-- Não coleta dados. O histórico fica só no seu computador, em `C:\ProgramData\NTP-Horas\registro.txt`.
+- Não coleta dados. O histórico fica só no seu computador, em `C:\Program Files\NTP-Horas\historico\registro.txt`.
 
 ## Conferir, atualizar ou desinstalar
 

@@ -67,16 +67,18 @@ static class Testes
         Confere("um operador sozinho não decide", Acordo(M("A", 0), M("A", 1)) == null);
         Confere("sem respostas, sem acordo", Acordo() == null);
 
-        Func<double, TimeSpan?, Decisao> decidir = (ms, antes) => Regras.Decidir(agora, Ms(ms), Regras.Tolerancia, antes);
-        Confere("diferença mínima não mexe no relógio", decidir(-30, null) == Decisao.NadaAFazer);
-        Confere("73 s de atraso corrige direto", decidir(73700, null) == Decisao.Corrigir);
-        Confere("adiantado também corrige", decidir(-73700, null) == Decisao.Corrigir);
-        Confere("salto grande pede confirmação", decidir(7200000, null) == Decisao.ConfirmarAntes);
-        Confere("salto grande confirmado corrige", decidir(7200000, Ms(7200400)) == Decisao.Corrigir);
-        Confere("salto grande com outra resposta não corrige", decidir(7200000, Ms(9000000)) == Decisao.ConfirmarAntes);
-        Confere("nunca volta para antes do programa", decidir(-30.0 * 86400000, Ms(-30.0 * 86400000)) == Decisao.Recusar);
-        Confere("bateria da placa morta (ano 2015) é corrigida após confirmar",
-            Regras.Decidir(new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Utc), TimeSpan.FromDays(4387), Regras.Tolerancia, TimeSpan.FromDays(4387)) == Decisao.Corrigir);
+        Func<double, double, double?, Decisao> decidir = (ms, soma, https) =>
+            Regras.Decidir(agora, Ms(ms), Regras.Tolerancia, Ms(soma), https.HasValue ? Ms(https.Value) : (TimeSpan?)null);
+        Confere("diferença mínima não mexe no relógio", decidir(-30, 0, null) == Decisao.NadaAFazer);
+        Confere("ajuste pequeno corrige direto", decidir(800, 0, null) == Decisao.Corrigir);
+        Confere("ajuste pequeno para trás também", decidir(-800, 0, null) == Decisao.Corrigir);
+        Confere("73 s exige conferir com site seguro", decidir(73700, 0, null) == Decisao.ConferirAntes);
+        Confere("73 s confirmado corrige", decidir(73700, 0, 73100) == Decisao.Corrigir);
+        Confere("site seguro discordou: recusa", decidir(73700, 0, 0) == Decisao.Recusar);
+        Confere("empurrão aos poucos também exige conferir", decidir(800, 1500, null) == Decisao.ConferirAntes);
+        Confere("nunca volta para antes do programa", decidir(-30.0 * 86400000, 0, -30.0 * 86400000) == Decisao.Recusar);
+        Confere("bateria da placa morta (ano 2015) é corrigida se confirmada",
+            Regras.Decidir(new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Utc), TimeSpan.FromDays(4387), Regras.Tolerancia, TimeSpan.Zero, TimeSpan.FromDays(4387)) == Decisao.Corrigir);
 
         Console.WriteLine("\n" + ok + " ok, " + falhas + " falhas");
         return falhas == 0 ? 0 : 1;

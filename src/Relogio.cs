@@ -5,9 +5,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -90,10 +92,10 @@ namespace NtpHoras
             return Todos(Ntp, s => UmNtp(s[0], s[1], portaDeSaida), aviso);
         }
 
-        public static List<Medida> PerguntarHttps(Action<string> aviso)
+        public static List<Medida> PerguntarHttps(TimeSpan suposta, Action<string> aviso)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)12288; // TLS 1.3; o compilador do Windows nao conhece o nome
-            return Todos(Https, s => UmHttps(s[0], s[1]), aviso);
+            return Todos(Https, s => UmHttps(s[0], s[1], suposta), aviso);
         }
 
         /// <summary>Para o teste da porta 123, que não pode ser dividida entre perguntas simultâneas.</summary>
@@ -153,13 +155,31 @@ namespace NtpHoras
             throw falha;
         }
 
-        static Medida UmHttps(string endereco, string operador)
+        /// <summary>
+        /// Com o relógio muito errado, todo certificado parece vencido. Por isso ele é conferido na data suposta, e não na
+        /// do PC. Nome trocado ou emissor desconhecido continuam recusados.
+        /// </summary>
+        static bool CertificadoVale(X509Certificate certificado, X509Chain cadeia, SslPolicyErrors erros, TimeSpan suposta)
+        {
+            if (certificado == null || (erros & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0) return false;
+            using (var c = new X509Chain())
+            {
+                c.ChainPolicy.VerificationTime = (Relogio.Agora() + suposta).ToLocalTime();
+                c.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // a lista de revogação também depende da hora
+                if (cadeia != null) foreach (X509ChainElement e in cadeia.ChainElements) c.ChainPolicy.ExtraStore.Add(e.Certificate);
+                return c.Build(new X509Certificate2(certificado));
+            }
+        }
+
+        static Medida UmHttps(string endereco, string operador, TimeSpan suposta)
         {
             var p = (HttpWebRequest)WebRequest.Create(endereco);
             p.Method = "HEAD";
             p.AllowAutoRedirect = false;
             p.Timeout = 8000;
             p.UserAgent = "Mozilla/5.0";
+            p.KeepAlive = false; // conexão nova, certificado conferido de novo
+            p.ServerCertificateValidationCallback = (o, certificado, cadeia, erros) => CertificadoVale(certificado, cadeia, erros, suposta);
             DateTime enviada = Relogio.Agora();
             var viagem = Stopwatch.StartNew();
             HttpWebResponse r;
@@ -176,10 +196,10 @@ namespace NtpHoras
         }
     }
 
-    /// <summary>Registro em texto, com tamanho limitado.</summary>
+    /// <summary>Registro em texto, com tamanho limitado. Só o serviço grava aqui; nunca um processo de administrador.</summary>
     public static class Registro
     {
-        public static readonly string Pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NTP-Horas");
+        public static readonly string Pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NTP-Horas", "historico");
         public static readonly string Arquivo = Path.Combine(Pasta, "registro.txt");
         const long Limite = 512 * 1024;
         static readonly object Vez = new object();
@@ -208,8 +228,7 @@ namespace NtpHoras
     public sealed class Acertador
     {
         readonly Action<string> diz;
-        TimeSpan? pendente;
-        public bool PrecisaConfirmar { get { return pendente.HasValue; } }
+        TimeSpan semConferir;
         public Acertador(Action<string> diz) { this.diz = diz; }
 
         /// <summary>true = a hora está certa ao final; false = tentar de novo em breve.</summary>
@@ -219,14 +238,15 @@ namespace NtpHoras
             Action<string> anotar = a => { lock (avisos) avisos.Add(a); };
             string fonte = "servidores de hora";
             TimeSpan tolerancia = Regras.Tolerancia;
+            TimeSpan? conferida = null;
             List<Medida> medidas = Rede.PerguntarNtp(0, anotar);
             TimeSpan? acordo = Regras.Acordo(medidas, Regras.Concordancia);
             if (!acordo.HasValue)
             {
                 fonte = "sites seguros (reserva)";
                 tolerancia = Regras.ToleranciaHttps;
-                medidas = Rede.PerguntarHttps(anotar);
-                acordo = Regras.Acordo(medidas, Regras.ConcordanciaHttps);
+                medidas = Rede.PerguntarHttps(TimeSpan.Zero, anotar);
+                acordo = conferida = Regras.Acordo(medidas, Regras.ConcordanciaHttps);
             }
             if (!acordo.HasValue)
             {
@@ -236,26 +256,32 @@ namespace NtpHoras
 
             TimeSpan d = acordo.Value;
             string detalhe = Segundos(d) + ", " + medidas.Count + " respostas de " + fonte;
-            switch (Regras.Decidir(Relogio.Agora(), d, tolerancia, pendente))
+            Decisao decisao = Regras.Decidir(Relogio.Agora(), d, tolerancia, semConferir, conferida);
+            if (decisao == Decisao.ConferirAntes)
             {
-                case Decisao.NadaAFazer:
-                    pendente = null;
-                    diz("Hora certa (diferença de " + detalhe + ").");
-                    return true;
-                case Decisao.Corrigir:
-                    Relogio.Somar(d);
-                    pendente = null;
-                    diz("Hora CORRIGIDA em " + detalhe + ".");
-                    return true;
-                case Decisao.ConfirmarAntes:
-                    pendente = d;
-                    diz("Diferença muito grande (" + detalhe + "). Vou confirmar antes de mudar.");
+                conferida = Regras.Acordo(Rede.PerguntarHttps(d, anotar), Regras.ConcordanciaHttps);
+                if (!conferida.HasValue)
+                {
+                    diz("Diferença de " + detalhe + ", mas os sites seguros não confirmaram. Vou tentar de novo. " + string.Join("; ", avisos));
                     return false;
-                default:
-                    pendente = null;
-                    diz("Recusei uma hora impossível (" + detalhe + ").");
-                    return false;
+                }
+                detalhe += ", confirmada por sites seguros";
+                decisao = Regras.Decidir(Relogio.Agora(), d, tolerancia, semConferir, conferida);
             }
+            if (decisao == Decisao.NadaAFazer)
+            {
+                diz("Hora certa (diferença de " + detalhe + ").");
+                return true;
+            }
+            if (decisao == Decisao.Corrigir)
+            {
+                Relogio.Somar(d);
+                semConferir = conferida.HasValue ? TimeSpan.Zero : semConferir + d;
+                diz("Hora CORRIGIDA em " + detalhe + ".");
+                return true;
+            }
+            diz("Recusei uma hora suspeita (" + Segundos(d) + (conferida.HasValue ? "; sites seguros dizem " + Segundos(conferida.Value) : "") + ").");
+            return false;
         }
 
         public static string Segundos(TimeSpan t)

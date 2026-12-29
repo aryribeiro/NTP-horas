@@ -18,7 +18,7 @@ namespace NtpHoras
         }
     }
 
-    public enum Decisao { NadaAFazer, Corrigir, ConfirmarAntes, Recusar }
+    public enum Decisao { NadaAFazer, Corrigir, ConferirAntes, Recusar }
 
     /// <summary>Decisões puras: sem rede, sem relógio, sem disco.</summary>
     public static class Regras
@@ -26,7 +26,8 @@ namespace NtpHoras
         public static readonly DateTime DataMinima = new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc);
         public static readonly TimeSpan Tolerancia = TimeSpan.FromMilliseconds(30);
         public static readonly TimeSpan ToleranciaHttps = TimeSpan.FromSeconds(2);
-        public static readonly TimeSpan SaltoGrande = TimeSpan.FromHours(1);
+        /// <summary>Quanto o relógio pode andar só com NTP, que não tem assinatura, antes de exigir um site seguro.</summary>
+        public static readonly TimeSpan LimiteSemConferir = TimeSpan.FromSeconds(2);
         public static readonly TimeSpan Concordancia = TimeSpan.FromMilliseconds(250);
         public static readonly TimeSpan ConcordanciaHttps = TimeSpan.FromSeconds(3);
         public const int OperadoresMinimos = 2;
@@ -92,14 +93,15 @@ namespace NtpHoras
             return TimeSpan.FromTicks((melhor[meio - 1].Diferenca.Ticks + melhor[meio].Diferenca.Ticks) / 2);
         }
 
-        /// <param name="anterior">Diferença grande achada na rodada anterior, ainda não aplicada; null se não houve.</param>
-        public static Decisao Decidir(DateTime agora, TimeSpan diferenca, TimeSpan tolerancia, TimeSpan? anterior)
+        /// <param name="semConferir">Soma das correções feitas desde a última conferência com sites seguros.</param>
+        /// <param name="conferida">Diferença medida nos sites seguros; null se ainda não foi consultada.</param>
+        public static Decisao Decidir(DateTime agora, TimeSpan diferenca, TimeSpan tolerancia, TimeSpan semConferir, TimeSpan? conferida)
         {
             if (diferenca.Duration() <= tolerancia) return Decisao.NadaAFazer;
             if (agora + diferenca < DataMinima) return Decisao.Recusar;
-            if (diferenca.Duration() <= SaltoGrande) return Decisao.Corrigir;
-            if (anterior.HasValue && (anterior.Value - diferenca).Duration() <= ConcordanciaHttps) return Decisao.Corrigir;
-            return Decisao.ConfirmarAntes;
+            if (conferida.HasValue)
+                return (conferida.Value - diferenca).Duration() <= ConcordanciaHttps ? Decisao.Corrigir : Decisao.Recusar;
+            return (semConferir + diferenca).Duration() <= LimiteSemConferir ? Decisao.Corrigir : Decisao.ConferirAntes;
         }
     }
 }
