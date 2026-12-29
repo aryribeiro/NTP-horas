@@ -31,8 +31,9 @@ segundo, porque também sabe consultar a hora de sites seguros.
 
 1. Baixe o [NTP-Horas.exe](https://github.com/aryribeiro/NTP-horas/releases/latest/download/NTP-Horas.exe).
 2. Dê dois cliques nele. O Windows pode mostrar um aviso; veja a próxima seção.
-3. Clique em **Sim** quando o Windows pedir permissão. Ela é necessária para instalar o serviço que acerta a hora.
-4. Espere a mensagem "Pronto" e pressione Enter.
+3. A janela explica o que o programa faz e onde ele fica. Digite **1** e pressione Enter para instalar, ou só Enter para sair.
+4. Clique em **Sim** quando o Windows pedir permissão. Ela é necessária para instalar o serviço que acerta a hora.
+5. Espere a mensagem "Pronto" e pressione Enter.
 
 Não é preciso abrir o programa de novo nem deixar janela aberta. Guarde o arquivo: se um dia você formatar o
 computador, basta repetir estes passos.
@@ -46,6 +47,10 @@ projeto gratuito. Por isso, o Windows não reconhece o autor do arquivo.
 - **Controle de Aplicativo Inteligente ligado:** ele pode bloquear o programa, e a Microsoft
   [não permite liberar um aplicativo só](https://support.microsoft.com/pt-br/topic/o-que-%C3%A9-o-controle-de-aplicativo-inteligente-285ea03d-fa88-4d56-882e-6698afdb7003).
   Nesse caso, avalie se vale a pena desligar essa proteção, que cobre o computador inteiro.
+
+Para ver quem fez o programa, clique nele com o botão direito e abra **Propriedades** e depois **Detalhes**. Meu nome e
+meus perfis públicos estão lá e também na janela do programa. Esses dados informam o autor, mas não substituem uma
+assinatura digital: a conferência do arquivo é a do código SHA256, abaixo.
 
 Não precisa confiar só na minha palavra: o código está todo aqui, e você pode [gerar o seu próprio arquivo](#gerar-o-exe-você-mesmo).
 Para conferir se o arquivo baixado é o original, compare o código SHA256 da página de
@@ -116,4 +121,4 @@ autoria. O modelo de citação está em [NOTICE.md](NOTICE.md).
 
 Projeto independente, sem vínculo com Microsoft, Vivo, NTP.br, Cloudflare ou Google.
 
-Criado por **Ary Ribeiro** · [LinkedIn](https://www.linkedin.com/in/aryribeiro) · [GitHub](https://github.com/aryribeiro)
+Criado por **Ary Ribeiro** · [LinkedIn](https://www.linkedin.com/in/aryribeiro) · [GitHub](https://github.com/aryribeiro) · [Certificações no Credly](https://www.credly.com/users/aryribeiro)

@@ -11,12 +11,14 @@ using System.ServiceProcess;
 using System.Text;
 using System.Threading;
 
-[assembly: AssemblyTitle("NTP-Horas")]
-[assembly: AssemblyProduct("NTP-Horas")]
-[assembly: AssemblyDescription("Mantém a hora do Windows certa")]
+[assembly: AssemblyTitle("NTP-Horas: hora certa no Windows")]
+[assembly: AssemblyProduct("NTP-Horas (gratuito e de código aberto)")]
+[assembly: AssemblyDescription("Mantém a hora do Windows certa. Código aberto em github.com/aryribeiro/NTP-horas")]
+[assembly: AssemblyCompany("Ary Ribeiro")]
+[assembly: AssemblyCopyright("© 2026 Ary Ribeiro | github.com/aryribeiro | linkedin.com/in/aryribeiro | credly.com/users/aryribeiro")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 
 namespace NtpHoras
 {
@@ -90,6 +92,9 @@ namespace NtpHoras
     {
         static readonly string Destino = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NTP-Horas");
         static readonly string Instalado = Path.Combine(Destino, "NTP-Horas.exe");
+        const string Codigo = "https://github.com/aryribeiro/NTP-horas";
+        const string LinkedIn = "https://www.linkedin.com/in/aryribeiro";
+        const string Credly = "https://www.credly.com/users/aryribeiro";
 
         public static int Main(string[] args)
         {
@@ -129,13 +134,56 @@ namespace NtpHoras
         static int Menu()
         {
             Console.WriteLine("NTP-Horas: mantém a hora deste computador sempre certa.\n");
-            if (Achar() == null) return Atender("instalar");
-            Estado();
-            Console.WriteLine("\n1 = Reinstalar ou atualizar\n2 = Desinstalar\nEnter = Sair");
-            string r = (Console.ReadLine() ?? "").Trim();
-            if (r == "1") return Atender("instalar");
-            if (r == "2") return Atender("desinstalar");
-            return 99;
+            bool instalado = Achar() != null;
+            if (instalado) Estado(); else Apresentar();
+            Autor();
+            Console.WriteLine(instalado
+                ? "\n1 = Reinstalar ou atualizar\n2 = Desinstalar"
+                : "\n1 = Instalar");
+            Console.WriteLine("3 = Ver o código   4 = LinkedIn   5 = Certificações\nEnter = Sair");
+            while (true)
+            {
+                switch ((Console.ReadLine() ?? "").Trim())
+                {
+                    case "1": return Atender("instalar");
+                    case "2": if (instalado) return Atender("desinstalar"); break;
+                    case "3": Abrir(Codigo); break;
+                    case "4": Abrir(LinkedIn); break;
+                    case "5": Abrir(Credly); break;
+                    case "": return 99;
+                }
+            }
+        }
+
+        /// <summary>Diz o que vai acontecer antes de o Windows pedir permissão.</summary>
+        static void Apresentar()
+        {
+            Console.WriteLine("O que ele faz: instala um serviço que confere a hora na internet e acerta o relógio.");
+            Console.WriteLine("O que ele não faz: não coleta dados, não mostra anúncios e não recebe conexões de fora.");
+            Console.WriteLine("Onde fica: " + Destino);
+            Console.WriteLine("Para remover: abra este programa de novo e escolha Desinstalar.");
+            Console.WriteLine("Ao instalar, o Windows vai pedir a sua permissão.");
+        }
+
+        static void Autor()
+        {
+            Console.WriteLine("\nCriado por Ary Ribeiro. Gratuito e de código aberto.");
+            Console.WriteLine("  Código:        " + Codigo);
+            Console.WriteLine("  LinkedIn:      " + LinkedIn);
+            Console.WriteLine("  Certificações: " + Credly);
+        }
+
+        static void Abrir(string endereco)
+        {
+            // Como administrador, o navegador abriria com poderes demais.
+            if (Administrador()) { Console.WriteLine("Copie o endereço para o navegador: " + endereco); return; }
+            try { Process.Start(new ProcessStartInfo(endereco) { UseShellExecute = true }); }
+            catch (Win32Exception) { Console.WriteLine("Copie o endereço para o navegador: " + endereco); }
+        }
+
+        static bool Administrador()
+        {
+            return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
         static ServiceController Achar()
@@ -145,7 +193,7 @@ namespace NtpHoras
 
         static int ComoAdministrador(string pedido, Func<int> acao)
         {
-            if (new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)) return acao();
+            if (Administrador()) return acao();
             Console.WriteLine("O Windows vai pedir a sua permissão.");
             var p = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "/" + pedido + " /pausar") { Verb = "runas", UseShellExecute = true };
             try { Process.Start(p).WaitForExit(); }
@@ -181,6 +229,7 @@ namespace NtpHoras
             Thread.Sleep(9000); // tempo de a primeira rodada do serviço terminar
             Estado();
             Console.WriteLine("\nPronto. Ele liga sozinho com o Windows; não precisa abrir de novo.");
+            Autor();
             return 0;
         }
 

@@ -19,6 +19,8 @@ sincronize em paralelo com servidores gratuitos; reutilizável se o PC for forma
 6. Acerta ao ligar, ao acordar, quando a rede volta e a cada 30 min; insiste enquanto falhar.
 7. Registro legível em `C:\Program Files\NTP-Horas\historico`, com tamanho limitado. Falha nunca é calada.
 8. Desinstalar volta tudo ao que era.
+9. (1.0.2) Transparência: autor, GitHub, LinkedIn e Credly nas propriedades do arquivo e na janela; explicar antes de
+   instalar; ícone próprio. O navegador nunca abre a partir da janela de administrador.
 
 ## Prova
-- [x] testes da lógica (24)  - [x] medição sem administrador  - [x] instalado: 73,7 s viraram 0,006  - [x] porta 123 (1 de 5; livre 5 de 5)  - [ ] após desligar e ligar
+- [x] testes da lógica (24)  - [x] medição sem administrador  - [x] instalado: 73,7 s viraram 0,006  - [x] porta 123 (1 de 5; livre 5 de 5)  - [x] após desligar e ligar (7 s)
